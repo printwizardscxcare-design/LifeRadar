@@ -1,0 +1,112 @@
+<h1>Floor plan</h1>
+<p>Import a top-down PNG or JPEG from your scan. Use a different name for each floor. Images stay in this local database.</p>
+<div class="tools"><button id="sample">Try sample layout</button><select id="floors" aria-label="Current floor"></select><input id="floorname" maxlength="48" placeholder="New floor name"><input id="file" type="file" accept="image/png,image/jpeg"></div>
+<div class="tools"><select id="kind" aria-label="Marker"><option>Room</option><option>TX</option><option>RX</option><option>Note</option><option>Remove</option></select><select id="pair" aria-label="Sensor"></select><input id="label" maxlength="48" placeholder="Room, note or zone"><button id="undo">Undo</button><button id="save">Save floor</button></div>
+<p id="message" role="status"></p><div id="board"></div>
+<p>Click to place a marker. Pair TX and RX using the same sensor. Gold lines indicate triggers in the last 24 hours. Lines show device connections only. Refresh after saving to update counts.</p><div id="sensors"></div>
+<script>
+const el=id=>document.getElementById(id), msg=t=>el('message').textContent=t;
+let data,plan,picture,steps=[],dirty=false;
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+function opts(){
+ el('floors').replaceChildren(new Option('Choose floor',''));
+ data.floors.forEach((p,i)=>el('floors').add(new Option(p.name,i)));
+ el('pair').replaceChildren(new Option('Manual zone',''));
+ data.sensors.forEach((s,i)=>{
+  el('pair').add(new Option(s.zone+' / '+s.sender,i));
+  let a=document.createElement('a');
+  a.href='?'+new URLSearchParams({page:'review',zone:s.zone,sender:s.sender,all:1});
+  a.textContent=s.zone+' / '+s.sender+' · '+s.count+' triggers · last data '+new Date(s.last*1000).toLocaleString();
+  a.style.display='block';el('sensors').append(a);
+ });
+}
+function draw(){
+ const w=canvas.width,h=canvas.height,fs=Math.max(12,w/60);
+ ctx.drawImage(picture,0,0,w,h);
+ ctx.lineWidth=Math.max(2,w/300);
+ for(let a of plan.marks.filter(m=>m.kind==='TX')){
+  for(let b of plan.marks.filter(m=>m.kind==='RX'&&m.label===a.label&&m.sender===a.sender)){
+   let active=data.sensors.some(s=>s.zone===a.label&&s.sender===a.sender&&s.count);
+   ctx.strokeStyle=active?'#ef8500':'#007c83';
+   ctx.setLineDash([fs,fs/3]);ctx.beginPath();ctx.moveTo(a.x*w,a.y*h);ctx.lineTo(b.x*w,b.y*h);ctx.stroke();
+  }
+ }
+ ctx.setLineDash([]);ctx.font='bold '+fs+'px system-ui';ctx.textBaseline='middle';
+ for(let m of plan.marks){
+  let x=m.x*w,y=m.y*h,txt=(['TX','RX'].includes(m.kind)?m.kind+' · ':'')+m.label;
+  let bw=Math.min(w,ctx.measureText(txt).width+fs),left=Math.min(w-bw,Math.max(0,x-bw/2)),top=y>fs*2.6?y-fs*2.4:y+fs*.6;
+  ctx.fillStyle=({TX:'#00635e',RX:'#2751a2',Room:'#122736',Note:'#884711'})[m.kind];
+  ctx.beginPath();ctx.arc(x,y,fs*.45,0,Math.PI*2);ctx.fill();ctx.fillRect(left,top,bw,fs*1.65);
+  ctx.fillStyle='white';ctx.fillText(txt,left+fs*.5,top+fs*.8,Math.max(1,bw-fs));
+ }
+}
+async function openFloor(f){
+ let img=new Image();img.src=f.image;await img.decode();
+ plan=f;picture=img;steps=[];dirty=false;
+ canvas.width=img.width;canvas.height=img.height;el('board').replaceChildren(canvas);
+ el('floors').value=String(data.floors.indexOf(f));draw();msg(f.name+' · '+f.marks.length+' markers');
+}
+el('sample').onclick=async()=>{
+ if(dirty||!data)return msg('Save your changes first.');
+ const name='Example layout';
+ if(data.floors.some(f=>f.name===name))return openFloor(data.floors.find(f=>f.name===name));
+ const c=document.createElement('canvas');c.width=1200;c.height=670;
+ const g=c.getContext('2d');g.fillStyle='#f3f3eb';g.fillRect(0,0,1200,670);
+ g.strokeStyle='#cfd8d8';g.lineWidth=1;
+ for(let i=0;i<1200;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,670);g.moveTo(0,i);g.lineTo(1200,i);g.stroke()}
+ g.strokeStyle='#30404b';g.lineWidth=15;g.strokeRect(60,60,1080,550);
+ g.beginPath();g.moveTo(590,60);g.lineTo(590,260);g.moveTo(590,350);g.lineTo(590,610);
+ g.moveTo(590,350);g.lineTo(790,350);g.moveTo(900,350);g.lineTo(1140,350);g.stroke();
+ const pair=data.sensors.find(s=>s.sender==='simulation')||{zone:'Example',sender:''};
+ const marks=[['Room','Living room',.25,.29],['Room','Kitchen',.72,.28],['Room','Pantry',.74,.74],['TX',pair.zone,.56,.85],['RX',pair.zone,.87,.85]].map(([kind,label,x,y])=>({kind,label,x,y,sender:kind==='Room'?'':pair.sender}));
+ const f={name,image:c.toDataURL('image/jpeg',.91),marks,revision:0};
+ data.floors.push(f);el('floors').add(new Option(name,data.floors.length-1));
+ await openFloor(f);dirty=true;msg('Example layout · invented rooms and positions. Save to keep it.');
+};
+el('floors').onchange=async ev=>{
+ if(dirty){msg('Save this floor first.');return}
+ if(ev.target.value!=='')await openFloor(data.floors[ev.target.value]);
+};
+el('file').onchange=async ev=>{
+ const file=ev.target.files[0],name=el('floorname').value.trim();ev.target.value='';
+ if(!file)return;
+ if(dirty)return msg('Save this floor first.');
+ if(!name||data.floors.some(f=>f.name===name))return msg('Enter a new floor name, then choose the image again.');
+ if(!['image/jpeg','image/png'].includes(file.type))return msg('Export a JPEG or PNG first.');
+ try{
+ let img=await createImageBitmap(file),scale=Math.min(1,2200/Math.max(img.width,img.height));
+ let c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
+ let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+ let f={name,image:c.toDataURL('image/jpeg',.9),marks:[],revision:0};
+ data.floors.push(f);el('floors').add(new Option(name,data.floors.length-1));
+ await openFloor(f);dirty=true;msg('New floor · click to place markers and save.');
+ }catch{msg('Cannot read image. Try a PNG screenshot.')}
+};
+canvas.onclick=ev=>{
+ let rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)/rect.width,y=(ev.clientY-rect.top)/rect.height;
+ let kind=el('kind').value,s=['TX','RX'].includes(kind)?data.sensors[el('pair').value]:null;
+ let label=s?s.zone:el('label').value.trim(),sender=s?s.sender:'';
+ if(kind!=='Remove'&&!label)return msg('Choose a sensor or type a label.');
+ steps.push(plan.marks.slice());
+ if(kind==='Remove'){
+  let i=plan.marks.findIndex(m=>Math.hypot((m.x-x)*rect.width,(m.y-y)*rect.height)<20);
+  if(i<0){steps.pop();return msg('Click closer to the marker dot.')}
+  plan.marks.splice(i,1);
+ }else plan.marks.push({kind,label,sender,x,y});
+ dirty=true;draw();msg('Unsaved · '+plan.marks.length+' markers');
+};
+el('undo').onclick=()=>{if(steps.length){plan.marks=steps.pop();dirty=true;draw();msg('Undone · save to keep changes')}};
+el('save').onclick=async()=>{
+ if(!plan||!dirty)return;
+ const button=el('save');button.disabled=true;
+ try{
+ let body=JSON.stringify(plan);
+ let r=await fetch('/map',{method:'POST',headers:{'X-Token':'TOKEN_HERE','Content-Type':'application/json'},body});
+ if(!r.ok)throw Error();
+ dirty=body!==JSON.stringify(plan);plan.revision++;msg(dirty?'Save remaining changes':'Saved locally · '+plan.name);
+ }catch{msg('Could not save. Check the server or reload if someone edited this floor.')}
+ finally{button.disabled=false}
+};
+window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=''}};
+fetch('/map').then(r=>r.json()).then(async d=>{data=d;opts();if(d.floors.length)await openFloor(d.floors[0])}).catch(()=>msg('Could not load floor plans.'));
+</script>
