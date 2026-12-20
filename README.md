@@ -1,6 +1,12 @@
-# LifeRadar 0.4 | Wireless ESP32 prototype
+# LifeRadar
 
-Four independently powered ESP32 boards, one local Python collector, no computer attached to each sensor after flashing. Two nodes per floor. The Windows demo runs without external packages or a compiler. Use Python 3.10 or later.
+LifeRadar is an experiment to see if Wi-Fi can detect mice moving around a home.
+
+Four ESP32 boards measure changes in Wi-Fi signals. A dashboard shows which sensors picked up movement and when. You can label events and compare them with camera footage. Mouse detection still needs testing with real animals.
+
+## Try the demo
+
+The demo runs on Python 3.10 or later without any sensors.
 
 **Start with WirelessPractice.cmd** or run `python3 wireless.py --practice`. Open the Wireless tab at http://127.0.0.1:8770/?page=radio on the same machine. Simulated packets travel over loopback. The practice database is isolated in ~/MouseRadarData/wireless-practice. Close with Ctrl+C. Run `python -m unittest -q` for offline tests.
 
@@ -57,10 +63,10 @@ On Linux with two USB receivers use:
 
     python3 house.py --main /dev/ttyUSB0 --basement /dev/ttyUSB1
 
-To avoid a long USB run use one receiver attached to the PocketTerm35 and one attached to skippy-helper. On skippy-helper install python3-serial, check the port and ensure your login can read it. From the recording host verify your existing key-based SSH login and host identity first. Substitute your actual login and hostname or Tailscale address.
+To avoid a long USB run use one receiver attached to the PocketTerm35 and one attached to sensor-pi. On sensor-pi install python3-serial, check the port and ensure your login can read it. From the recording host verify your existing key-based SSH login and host identity first. Substitute your actual login and hostname or Tailscale address.
 
-    ssh USER@skippy-helper "python3 -c 'import serial' && ls /dev/ttyUSB*"
-    python3 house.py --main /dev/ttyUSB0 --basement ssh:USER@skippy-helper:/dev/ttyUSB0
+    ssh USER@sensor-pi "python3 -c 'import serial' && ls /dev/ttyUSB*"
+    python3 house.py --main /dev/ttyUSB0 --basement ssh:USER@sensor-pi:/dev/ttyUSB0
 
 This optional mode runs a transient serial reader over SSH. It requires noninteractive authentication, keeps all data on the host running house.py and transmits raw CSI over the link. Network jitter can affect timing. No changes to SSH configuration are needed. For remote dashboard access follow the tunnel directions below using port 8768. Do not start two readers on one port.
 
@@ -71,7 +77,7 @@ Power only M-TX first. Only Main-Floor should receive data. Reverse for B-TX. Th
 On Floor plan, import one image per floor. Select the matching recorded zone for both markers. Global profile names are shared. Training, reviewed events and counts are separated by zone, sender and live/practice mode. For keyboard labeling or cameras run two single-monitor commands in separate terminals instead of house.py, using the same --data directory. Start lab.py separately.
 
     python3 mouseradar.py --zone Main-Floor --port /dev/ttyUSB0 --channel 6 --profile Bean
-    python3 mouseradar.py --zone Basement --port ssh:USER@skippy-helper:/dev/ttyUSB0 --channel 11
+    python3 mouseradar.py --zone Basement --port ssh:USER@sensor-pi:/dev/ttyUSB0 --channel 11
 
 Create Bean before using that example. Append --camera and a camera IP to the appropriate monitor if desired. Use the same zone spelling to retain training. This is a prototype. Real boards, SSH streaming and animal recognition have not been field-tested.
 
