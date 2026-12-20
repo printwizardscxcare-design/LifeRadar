@@ -20,7 +20,7 @@ def parse(line):
         if any(type(v) is not int or abs(v)>32768 for v in data):
             return
         amp=[math.hypot(a,b) for a,b in zip(data[4:128:2],data[5:128:2])]
-        scale=sum(amp)/len(amp)
+        scale=math.fsum(amp)/len(amp)
         if len(row[2])!=17 or any(c not in '0123456789abcdefABCDEF:' for c in row[2]):
             return
         if scale>0 and -128<=int(row[3])<=0:

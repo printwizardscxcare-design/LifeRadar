@@ -4,12 +4,12 @@ Four independently powered ESP32 boards, one local Python collector, no computer
 
 **Start with WirelessPractice.cmd** or run `python3 wireless.py --practice`. Open the Wireless tab at http://127.0.0.1:8770/?page=radio on the same machine. Simulated packets travel over loopback. The practice database is isolated in ~/MouseRadarData/wireless-practice. Close with Ctrl+C. Run `python -m unittest -q` for offline tests.
 
-Status: the software pipeline runs on simulated data. ESP32 firmware is experimental. No physical field test or animal recognition accuracy is claimed. Radio links measure channel change. One disturbance may appear on several links. Do not add their counts as unique animals.
+Verified with ESP-IDF 5.5.7 on Windows using dummy credentials for the original ESP32. All 23 software tests passed on Python 3.11 and 3.15. The software pipeline runs on simulated data. ESP32 firmware is experimental. No physical field test or animal recognition accuracy is claimed. Radio links measure channel change. One disturbance may appear on several links. Do not add their counts as unique animals.
 
 ## Prepare four original ESP32 DevKitC-32E boards
 
 1. Use a trusted 2.4 GHz WPA2-compatible network. Reserve a stable private IPv4 address for the collector. Use its actual LAN IP in place of the example. Client isolation can prevent relay to the host. Keep UDP 48740 confined to the private network. Do not port-forward it. Packets use per-device HMAC authentication with a boot challenge and sequence checks. The CSI payload is not encrypted at the application layer.
-2. Install [Espressif ESP-IDF 5.5 for Windows](https://dl.espressif.com/dl/esp-idf/) or the corresponding Linux environment. Open an activated ESP-IDF terminal in this source folder. Run the initialization once. Omit --peers to use only the four access-point paths. For optional ESP-NOW paths, all nodes must use the same primary Wi-Fi channel and be in range. A mesh may put nodes on different channels.
+2. Install [Espressif ESP-IDF 5.5 for Windows](https://dl.espressif.com/dl/esp-idf/) or the corresponding Linux environment. Open an activated ESP-IDF terminal in this source folder. The build helper disables the optional IDF component manager for its child processes because this firmware uses only bundled components. Run the initialization once. Omit --peers to use only the four access-point paths. For optional ESP-NOW paths, all nodes must use the same primary Wi-Fi channel and be in range. A mesh may put nodes on different channels.
 
        python provision.py --init 192.168.1.50 --peers
 

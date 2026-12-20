@@ -52,7 +52,7 @@ def main():
     idf=Path(os.environ.get('IDF_PATH',''))/'tools'/'idf.py'
     if not idf.is_file():a.error('Run from an activated ESP-IDF 5.5 terminal.')
     def run(*cmd):
-        subprocess.run([sys.executable,str(idf.resolve()),*cmd],cwd=dest,check=True)
+        subprocess.run([sys.executable,str(idf.resolve()),*cmd],cwd=dest,check=True,env=dict(os.environ,IDF_COMPONENT_MANAGER='0'))
     if not (dest/'sdkconfig').exists():run('set-target','esp32')
     run('build')
     if args.port:run('-p',args.port,'flash')

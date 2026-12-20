@@ -62,7 +62,7 @@ class Receiver:
         self.high[node]=seq
         iq=struct.unpack_from('128b',raw,HEADER.size)
         amp=[math.hypot(x,y) for x,y in zip(iq[4::2],iq[5::2])]
-        avg=sum(amp)/len(amp)
+        avg=math.fsum(amp)/len(amp)
         if not avg:return None,None
         zone=NAMES[node] if not stream else NAMES[stream-1]+'-to-'+NAMES[node]
         sender=mac.hex(':')+'-ch'+str(ch)
